@@ -1,6 +1,6 @@
 // Service worker: app works offline for the shell and for everything already opened once.
 // Data files carry ?v=<build> so a new build never mixes with old cached index files.
-const SHELL = "shell-afc33f87fe268416";
+const SHELL = "shell-626e3f17fe268416";
 const DATA = "data";
 const SHELL_FILES = ["./", "manifest.webmanifest", "icons/logo.svg", "icons/icon-192.png", "icons/favicon-32.png"];
 

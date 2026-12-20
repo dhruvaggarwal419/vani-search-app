@@ -1,10 +1,10 @@
-import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=95f3d1f5";
-import { mountBooks } from "./adminbooks.js?v=95f3d1f5";
-import { fromAdvanced, isExplicit } from "./qparse.js?v=95f3d1f5";
-import { createEngine, classify } from "./search2.js?v=95f3d1f5";
-import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=95f3d1f5";
-import { findRefs, resolveRef, selfKeys } from "./refs.js?v=95f3d1f5";
-import { SEMANTIC } from "./config.js?v=95f3d1f5";
+import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=cb5f2cf0";
+import { mountBooks } from "./adminbooks.js?v=cb5f2cf0";
+import { fromAdvanced, isExplicit } from "./qparse.js?v=cb5f2cf0";
+import { createEngine, classify } from "./search2.js?v=cb5f2cf0";
+import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=cb5f2cf0";
+import { findRefs, resolveRef, selfKeys } from "./refs.js?v=cb5f2cf0";
+import { SEMANTIC } from "./config.js?v=cb5f2cf0";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -629,6 +629,9 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || `Server error ${r.status}${raw && !raw.startsWith("{") ? " — " + raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140) : ""}`);
   return j;
 }
+// is "any email can sign in" on? then there is no "Request access" (login stays: email → code → password)
+let OPEN_MODE = null;
+const openMode = () => (OPEN_MODE ||= fetch("/api/auth/mode").then(r => r.json()).then(j => !!j.open).catch(() => false));
 function paintLogin() {
   const a = auth.get();
   $("#login").innerHTML = a ? `${a.role === "admin" ? "⚙" : "👤"} <span class="lbl">${esc(a.name || (a.email || "").split("@")[0])}</span>` : `👤 <span class="lbl">Login</span>`;
@@ -696,6 +699,7 @@ function loginDialog() {
     el("#lu-code").focus();
   };
   el("#lu-request").onclick = e => { e.preventDefault(); close(); requestAccessDialog(); };
+  openMode().then(open => { if (open) el("#lu-request").closest("span").hidden = true; });
   el("#lu-forgot").onclick = async e => { e.preventDefault(); try { await codeStep(true); } catch (err) { el("#lu-msg").textContent = err.message; } };
   el("#lf-user").onsubmit = async e => {
     e.preventDefault();
@@ -1849,7 +1853,7 @@ function cpButton(label, getText) {
 const CP_SECTION = /^(Verse|Word for word|Translation|Summary|Purport|Text|Page text|Letter|Transcript|Commentaries|Commentary(?: \(.*\))?|श्लोक|शब्दार्थ|अनुवाद|तात्पर्य)$/;
 const CP_BLOCK_LABEL = /^(Verse|Word for word|Translation|Purport|Commentaries|Commentary(?: \(.*\))?|श्लोक|शब्दार्थ|अनुवाद|तात्पर्य)$/;
 function addCopyUI(art, structured) {
-  const h1 = art.querySelector("h1"); if (!h1) return;
+  const h1 = art.querySelector("h1"); if (!h1) return null;
   const title = cpJoin([h1]);
   const kids = [...art.children], secs = [];
   for (let i = 0; i < kids.length; i++) {
@@ -1867,7 +1871,7 @@ function addCopyUI(art, structured) {
   // the whole page: the title, then each section heading with its text
   const pageText = () => [title, ...secs.map(s => (s.orphan ? "" : s.label + "\n\n") + cpJoin(s.nodes))].join("\n\n");
   const pb = cpButton("Copy the whole page", pageText); pb.classList.add("cp-page"); h1.appendChild(pb);
-  if (!structured) return;
+  if (!structured) return pageText;
   for (const s of secs) {
     if (!CP_BLOCK_LABEL.test(s.label)) continue;
     const body = s.nodes.find(n => n.classList?.contains("body"));
@@ -1884,6 +1888,7 @@ function addCopyUI(art, structured) {
     const btn = cpButton("Copy " + head.toLowerCase(), () => `${title} – ${head}\n\n${cpJoin(s.nodes)}`);
     (s.orphan ? s.host : s.h2).appendChild(btn);
   }
+  return pageText;
 }
 
 async function reader(id, q) {
@@ -1971,7 +1976,7 @@ async function reader(id, q) {
   const qs = (q ? "&q=" + encodeURIComponent(q) : "") + filt();
   h += `<nav class="pn" aria-label="Previous and next">${prev ? `<a class="btn pnb" href="#d=${pid}${qs}"><small>← Previous ${kind}</small>${lab(prev)}</a>` : "<span></span>"}${next ? `<a class="btn pnb nx" href="#d=${nid}${qs}"><small>Next ${kind} →</small>${lab(next)}</a>` : ""}</nav></article>`;
   view().innerHTML = h;
-  addCopyUI(view().querySelector(".reader"), !!(d.dv || d.tr || d.tl));
+  const pageText = addCopyUI(view().querySelector(".reader"), !!(d.dv || d.tr || d.tl));
   view().querySelectorAll(".langsw button").forEach(b => b.onclick = () => {
     const hp = new URLSearchParams(location.hash.slice(1)); hp.delete("lang"); history.replaceState(null, "", "#" + hp.toString());
     store.set("lang", b.dataset.lang); reader(id, q);                       // same passage, other language: the reading place does not change
@@ -1983,8 +1988,10 @@ async function reader(id, q) {
   window.scrollTo(0, 0);
   $("#back").onclick = () => (history.length > 1 ? history.back() : writeHash({}));
   const link = `${location.origin}${location.pathname}#d=${id}`;
-  $("#copy").onclick = async e => {
-    try { await navigator.clipboard.writeText(shareText(d)); e.target.textContent = "Copied ✓"; } catch { prompt("Copy:", shareText(d)); }
+  $("#copy").title = "Copy the whole page: verse, translation, purport and all commentaries";
+  $("#copy").onclick = async e => {                      // the whole text of the page, not only the verse and translation
+    const b = e.currentTarget, ok = await copyToClipboard(pageText ? pageText() : shareText(d));
+    b.textContent = ok ? "Copied ✓" : "Copy failed"; setTimeout(() => { b.textContent = "Copy"; }, 1500);
   };
   $("#share").onclick = () => share(d, link);
   $("#bmk").onclick = () => bookmarkHere();
@@ -2259,6 +2266,7 @@ function showWall() {
     <p class="when">First time? Use the email you were given access with — we'll send a code to confirm it, then you choose a password.<br>No access yet? Click “Request access” and tell us who you are; an administrator will approve it.</p></div>`;
   $("#wall-login").onclick = loginDialog;
   $("#wall-request").onclick = requestAccessDialog;
+  openMode().then(open => { if (!open) return; $("#wall-request")?.remove(); const w = $(".wall .when"); if (w) w.innerHTML = "First time? Enter your email — we'll send a code to confirm it, then you choose a password.<br>Next time, log in with your email and password."; });
 }
 
 (async function init() {

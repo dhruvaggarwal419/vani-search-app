@@ -8,9 +8,9 @@
 //                 importance-weighted coverage of the whole question, word proximity and adjacent word pairs.
 //
 // The engine gets what it needs from app.js (index lookups) so it can also be tested in Node.
-import { fold, foldStr, key, deva2iast } from "./norm.js?v=95f3d1f5";
-import { parse, isExplicit } from "./qparse.js?v=95f3d1f5";
-import { synonymsOf, PHRASES, QSTOP } from "./synonyms.js?v=95f3d1f5";
+import { fold, foldStr, key, deva2iast } from "./norm.js?v=cb5f2cf0";
+import { parse, isExplicit } from "./qparse.js?v=cb5f2cf0";
+import { synonymsOf, PHRASES, QSTOP } from "./synonyms.js?v=cb5f2cf0";
 
 const FIELDS = ["t", "r", "s", "tl", "tr", "sy", "h", "p", "b"];
 const MAX_VERIFY = 600;               // phrase / NEAR checks read the passage text: only the best 600 candidates are checked
