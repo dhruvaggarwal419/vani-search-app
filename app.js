@@ -1,10 +1,10 @@
-import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=cb5f2cf0";
-import { mountBooks } from "./adminbooks.js?v=cb5f2cf0";
-import { fromAdvanced, isExplicit } from "./qparse.js?v=cb5f2cf0";
-import { createEngine, classify } from "./search2.js?v=cb5f2cf0";
-import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=cb5f2cf0";
-import { findRefs, resolveRef, selfKeys } from "./refs.js?v=cb5f2cf0";
-import { SEMANTIC } from "./config.js?v=cb5f2cf0";
+import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=99a88e50";
+import { mountBooks } from "./adminbooks.js?v=99a88e50";
+import { fromAdvanced, isExplicit } from "./qparse.js?v=99a88e50";
+import { createEngine, classify } from "./search2.js?v=99a88e50";
+import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=99a88e50";
+import { findRefs, resolveRef, selfKeys } from "./refs.js?v=99a88e50";
+import { SEMANTIC } from "./config.js?v=99a88e50";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -791,9 +791,17 @@ async function adminUsers(out) {
       <textarea id="nu-emails" rows="3" placeholder="one or more emails, separated by commas or new lines" required></textarea>
       <input id="nu-name" maxlength="80" placeholder="Name (optional, used when adding one email)">
       <button class="btn primary">Give access</button> <span class="when" id="nu-msg"></span></form>
+    <div class="review-form"><button type="button" class="btn" id="usr-xls">⬇ Download all users (Excel)</button> <span class="when">${users.length} users — opens in Excel (.csv)</span></div>
     <table class="tbl"><tr><th>Email</th><th>Name</th><th>Added</th><th>Last login</th><th>Notes</th><th></th></tr>
     ${users.map(u => `<tr><td>${esc(u.email)}</td><td>${esc(u.name || "")}</td><td>${esc((u.created || "").slice(0, 10))}<br><small>${esc(u.added_by || "")}</small></td><td>${esc((u.last_login || "never").slice(0, 16))}</td><td>${u.notes}</td>
       <td><button class="btn small" data-delu="${esc(u.email)}">Remove</button></td></tr>`).join("") || `<tr><td colspan="6">No users yet.</td></tr>`}</table>`;
+  $("#usr-xls").onclick = () => {
+    const cell = v => { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+    const rows = [["Email", "Name", "Added", "Added by", "Last login", "Notes saved"], ...users.map(u => [u.email, u.name || "", (u.created || "").slice(0, 16), u.added_by || "", u.last_login || "never", u.notes])];
+    const blob = new Blob(["\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `vani-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
   $("#open-login").onchange = async e => {
     const on = e.target.checked;
     try { await api("/api/admin/settings", { allowAnyEmail: on }); $("#open-msg").textContent = on ? "Saved: any email can now sign in." : "Saved: only approved emails can sign in."; }
@@ -816,15 +824,15 @@ async function adminUsers(out) {
 }
 
 async function adminAdmins(out) {
-  const { admins } = await api("/api/admin/admins");
+  const { admins, master = "admin" } = await api("/api/admin/admins"), isRoot = !!auth.get()?.root;
   out.innerHTML = `<form class="review-form" id="addadm"><div class="lbl">Add an administrator</div>
       <div class="row3"><input id="na-name" placeholder="Username (no spaces, e.g. gopal.das)" maxlength="40" autocapitalize="none" required><input id="na-pw" type="password" placeholder="Password (10+ characters)" minlength="10" autocomplete="new-password" required></div>
       <button class="btn primary">Add administrator</button> <span class="when" id="na-msg"></span>
-      <p class="when">Tell them their username and password privately (not in a group chat). The master login is username <b>admin</b> with the master password.</p></form>
+      <p class="when">Tell them their username and password privately (not in a group chat). The master login is username <b>${esc(master)}</b> with the master password.</p></form>
     <table class="tbl"><tr><th>Username</th><th>Added</th><th>Added by</th><th></th></tr>
-    <tr><td><b>admin</b> (master login)</td><td>—</td><td>—</td><td></td></tr>
+    <tr><td><b>${esc(master)}</b> (master login)</td><td>—</td><td>—</td><td>${isRoot ? `<button class="btn small" id="m-rename">Change name</button> <button class="btn small" id="m-pw">Change password</button>` : ""}</td></tr>
     ${admins.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.created)}</td><td>${esc(x.created_by || "")}</td><td><button class="btn small" data-reset="${x.id}" data-n="${esc(x.name)}">Reset password</button> <button class="btn small" data-del="${x.id}">Remove</button></td></tr>`).join("")}</table>
-    ${auth.get()?.root ? `<p class="when">You are logged in with the master password (set on Cloudflare as ADMIN_TOKEN).</p>` : `<form class="review-form" id="mypw"><div class="lbl">🔑 Change my password</div>
+    ${`<form class="review-form" id="mypw"><div class="lbl">🔑 Change my password${isRoot ? " (master)" : ""}</div>
       <div class="row3"><input id="mp-cur" type="password" placeholder="Current password" autocomplete="current-password" required>
       <input id="mp-new" type="password" placeholder="New password (10+ characters)" minlength="10" autocomplete="new-password" required>
       <input id="mp-new2" type="password" placeholder="New password again" minlength="10" autocomplete="new-password" required></div>
@@ -834,6 +842,13 @@ async function adminAdmins(out) {
     if ($("#mp-new").value !== $("#mp-new2").value) { $("#mp-msg").textContent = "The two new passwords are not the same."; return; }
     try { await api("/api/admin/password", { current: $("#mp-cur").value, password: $("#mp-new").value }); $("#mp-msg").textContent = "✅ Password changed."; e.target.reset(); }
     catch (err) { $("#mp-msg").textContent = err.message; }
+  });
+  $("#m-pw")?.addEventListener("click", () => { $("#mypw").scrollIntoView({ block: "center" }); $("#mp-cur").focus(); });
+  $("#m-rename")?.addEventListener("click", async () => {
+    const n = prompt("New username for the master admin (3–40 letters, numbers, . - _):", master);
+    if (!n || n === master) return;
+    try { const r = await api("/api/admin/master/rename", { name: n.trim() }); const a = auth.get(); if (a) auth.set({ ...a, name: r.name }); toast("Name changed"); location.reload(); }
+    catch (err) { alert(err.message); }
   });
   out.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => {
     const pw = prompt(`New password for ${b.dataset.n} (10+ characters). Tell them privately.`);
@@ -1605,9 +1620,21 @@ function aboutView() {
     </article>`;
 }
 
+function siSync() {
+  const t = $("#si-text"); if (!t) return;
+  const names = state.colls ? [] : (groupSet() ? [...groupSet()] : []);
+  let txt = "Everything";
+  if (state.colls) txt = `${state.colls.size} selected book${state.colls.size === 1 ? "" : "s"} / collections`;
+  else if (names.length) txt = names.length <= 2 ? names.join(", ") + (names.length > 1 ? ` (${names.length})` : "") : `${names.slice(0, 2).join(", ")} +${names.length - 2} (${names.length})`;
+  t.textContent = txt;
+  const on = !!state.colls || names.length > 0;
+  $("#si-dot").hidden = !on; $("#si-reset").hidden = !on;
+}
+function siSave() { try { localStorage.setItem("si", JSON.stringify({ g: state.group, c: state.colls ? [...state.colls] : null })); } catch {} }
+let SI_INIT = false;
 function renderGroups(counts) {
   $("#groups").innerHTML = ["All", ...GROUPS, ...EXTRA_GROUPS].map(g =>
-    `<button type="button" role="checkbox" data-g="${esc(g)}" aria-checked="${!state.colls && (g === "All" ? state.group === "All" : !!groupSet()?.has(g))}">${esc(g)}${counts && counts[g] != null ? `<span class="n">${counts[g].toLocaleString("en-IN")}</span>` : ""}</button>`).join("");
+    `<button type="button" role="checkbox" data-g="${esc(g)}" aria-checked="${!state.colls && (g === "All" ? state.group === "All" : !!groupSet()?.has(g))}">${esc(g === "All" ? "Everything" : g)}${counts && counts[g] != null ? `<span class="n">${counts[g].toLocaleString("en-IN")}</span>` : ""}</button>`).join("");
   const en = enabledColls();
   let html = `<div class="selrow"><button type="button" class="btn small" data-sel="all">✓ Select all</button><button type="button" class="btn small" data-sel="none">✕ Clear all</button></div>`, last = "";
   for (const c of M.collections) {
@@ -1615,6 +1642,7 @@ function renderGroups(counts) {
     html += `<label><input type="checkbox" data-c="${c.key}" ${en.has(c.key) ? "checked" : ""}> ${esc(c.name)} <span class="n">${ccount(c).toLocaleString("en-IN")}</span></label>`;
   }
   $("#colls").innerHTML = html;
+  siSync();
 }
 
 function card(id, m, isHit, ctx, byMeaning) {
@@ -2057,6 +2085,12 @@ async function route1() {
   const keep = (h.d != null || h.tag) && !hp.has("g") && !hp.has("c");  // opening a passage or a tag never resets the filter
   state.q = h.q; state.adv = h.adv; state.exact = h.ex; state.sortSet = h.sortSet; state.related = h.rel; state.sort = h.sort; state.meaning = h.mean && !!SEMANTIC.url;
   if (!keep) { state.group = h.g; state.colls = h.c ? new Set(h.c === "-" ? [] : h.c.split(",")) : null; state.au = h.au; state.xb = h.xb ? new Set(h.xb.split(",").map(Number).filter(Number.isInteger)) : null; }
+  if (!SI_INIT) {
+    SI_INIT = true;
+    if (!hp.has("g") && !hp.has("c") && h.d == null && !h.tag) {
+      try { const sv = JSON.parse(localStorage.getItem("si") || "null"); if (sv) { state.group = typeof sv.g === "string" && sv.g ? sv.g : "All"; state.colls = Array.isArray(sv.c) ? new Set(sv.c) : null; } } catch {}
+    }
+  }
   state.off = new Set(h.off ? h.off.split(",") : []);
   // never rewrite what is in the box: the live search (and every route change) used to put the trimmed query back, which removed a
   // typed trailing space ("Krishna " -> "Krishna") so the next word stuck to it ("Krishnais"). Only a different query (back button,
@@ -2099,6 +2133,14 @@ function bind() {
   $("#exact").onchange = e => { state.exact = e.target.checked; writeHash({}, false); };
   $("#meaning").onchange = e => { state.meaning = e.target.checked; writeHash({}, false); };
   $("#sort").onchange = e => { state.sort = e.target.value; writeHash({}, false); };
+  $("#searchin").addEventListener("click", e => {
+    if (e.target.closest("#si-reset")) {
+      e.preventDefault(); e.stopPropagation();
+      state.group = "All"; state.colls = null; writeHash({}, false); siSave(); return;
+    }
+    if (e.target.closest("#groups [data-g], #colls [data-sel]")) setTimeout(siSave, 0);   // after the page's own handler has changed the state
+  }, true);
+  $("#searchin").addEventListener("change", e => { if (e.target.closest("#colls")) setTimeout(siSave, 0); }, true);
   $("#groups").onclick = e => {
     const b = e.target.closest("[data-g]");
     if (!b) return;

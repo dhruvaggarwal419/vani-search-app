@@ -414,3 +414,16 @@ a.xref:hover { text-decoration: underline; }
 .cp-page { width: 18px; height: 18px; margin-left: 10px; vertical-align: 0; }
 .cp-page svg { width: 18px; height: 18px; }
 .reader .tr .cp { margin-left: 8px; }
+
+/* hosted version: one "Search in" panel (closed by default) */
+.searchin { margin: 8px 0 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.searchin > summary { cursor: pointer; padding: 8px 12px; font-size: 14px; list-style: none; user-select: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.searchin > summary::-webkit-details-marker { display: none; }
+.searchin > summary::before { content: "▸"; }
+.searchin[open] > summary::before { content: "▾"; }
+.si-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #e08a4b); display: inline-block; }
+.si-reset { margin-left: auto; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+.si-body { padding: 0 12px 10px; }
+.si-body .opts { margin-top: 6px; }
+.si-body .colls { margin-top: 8px; }
+.si-body .opts2 { margin-top: 10px; font-size: 14px; }

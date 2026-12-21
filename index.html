@@ -77,9 +77,13 @@
         <div class="row" id="adv-ex"></div>
       </div>
     </details>
+    <details class="searchin" id="searchin">
+      <summary><span class="si-label">Search in: <b id="si-text">Everything</b></span><span class="si-dot" id="si-dot" hidden title="A filter is on"></span><button type="button" class="si-reset" id="si-reset" hidden>Reset to everything</button></summary>
+      <div class="si-body">
     <div class="opts">
       <div class="groups" id="groups" role="group" aria-label="Filter"></div>
     </div>
+    <details class="colls" id="colls-wrap"><summary>Choose books / collections</summary><div id="colls"></div></details>
     <div class="opts opts2">
       <label class="switch" title="Also search spelling variants and Sanskrit / English equivalents (lust → kāma)">
         <input type="checkbox" id="related" checked><span></span> Related words
@@ -97,7 +101,8 @@
         <option value="new">Newest first</option>
       </select>
     </div>
-    <details class="colls" id="colls-wrap"><summary>Choose books / collections</summary><div id="colls"></div></details>
+      </div>
+    </details>
   </form>
 
   <section id="view" aria-live="polite"></section>
@@ -110,6 +115,6 @@
 </footer>
 
 <script src="api-base.js"></script>
-<script type="module" src="app.js?v=626e3f17"></script>
+<script type="module" src="app.js?v=c39088c0"></script>
 </body>
 </html>
