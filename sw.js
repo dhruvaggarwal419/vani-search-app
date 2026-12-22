@@ -1,6 +1,6 @@
 // Service worker: app works offline for the shell and for everything already opened once.
 // Data files carry ?v=<build> so a new build never mixes with old cached index files.
-const SHELL = "shell-c39088c0fe268416";
+const SHELL = "shell-2e4013aafe268416";
 const DATA = "data";
 const SHELL_FILES = ["./", "manifest.webmanifest", "icons/logo.svg", "icons/icon-192.png", "icons/favicon-32.png"];
 
@@ -8,7 +8,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== DATA).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== DATA && !k.startsWith("vani-offline")).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

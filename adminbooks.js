@@ -1,6 +1,6 @@
 // Admin "Books" tab: add a book (text PDF, scanned / mixed PDF with OCR, or .txt), build its contents index, labels and tags,
 // and review what was uncertain. Shared by both sites (copy kept identical in vani-search-v2/site/adminbooks.js).
-import { indexBook, fold } from "./bookindex.js?v=99a88e50";
+import { indexBook, fold } from "./bookindex.js?v=48972a05";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
 const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";

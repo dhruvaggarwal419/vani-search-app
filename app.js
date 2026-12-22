@@ -1,10 +1,10 @@
-import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=99a88e50";
-import { mountBooks } from "./adminbooks.js?v=99a88e50";
-import { fromAdvanced, isExplicit } from "./qparse.js?v=99a88e50";
-import { createEngine, classify } from "./search2.js?v=99a88e50";
-import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=99a88e50";
-import { findRefs, resolveRef, selfKeys } from "./refs.js?v=99a88e50";
-import { SEMANTIC } from "./config.js?v=99a88e50";
+import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=48972a05";
+import { mountBooks } from "./adminbooks.js?v=48972a05";
+import { fromAdvanced, isExplicit } from "./qparse.js?v=48972a05";
+import { createEngine, classify } from "./search2.js?v=48972a05";
+import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=48972a05";
+import { findRefs, resolveRef, selfKeys } from "./refs.js?v=48972a05";
+import { SEMANTIC } from "./config.js?v=48972a05";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2319,7 +2319,10 @@ function showWall() {
     document.documentElement.dataset.theme = nx;
     try { localStorage.setItem("theme", nx); } catch {}
   };
-  const ok = await fetch("/api/auth/check").then(r => r.json()).then(j => j.ok).catch(() => false);
+  let netDown = false;
+  let ok = await fetch("/api/auth/check").then(r => r.json()).then(j => j.ok).catch(() => { netDown = true; return false; });
+  // no internet but the texts are saved on this device and the user was logged in: stay in (offline mode)
+  try { if (!ok && netDown && auth.get() && localStorage.getItem("vani.offline")) ok = true; } catch {}
   if (!ok) { if (auth.get()) store.set("auth", null); return showWall(); }
   M = await get("manifest.json");
   GROUPS = [...new Set(M.collections.map(c => c.group))];
