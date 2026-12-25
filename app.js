@@ -1,10 +1,10 @@
-import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=48972a05";
-import { mountBooks } from "./adminbooks.js?v=48972a05";
-import { fromAdvanced, isExplicit } from "./qparse.js?v=48972a05";
-import { createEngine, classify } from "./search2.js?v=48972a05";
-import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=48972a05";
-import { findRefs, resolveRef, selfKeys } from "./refs.js?v=48972a05";
-import { SEMANTIC } from "./config.js?v=48972a05";
+import { fold, foldStr, key, fnv, deva2iast, vnorm } from "./norm.js?v=3c5d321a";
+import { mountBooks } from "./adminbooks.js?v=3c5d321a";
+import { fromAdvanced, isExplicit } from "./qparse.js?v=3c5d321a";
+import { createEngine, classify } from "./search2.js?v=3c5d321a";
+import { parseDirectNavigationQuery, looksLikeNavigationStart } from "./navcmd.js?v=3c5d321a";
+import { findRefs, resolveRef, selfKeys } from "./refs.js?v=3c5d321a";
+import { SEMANTIC } from "./config.js?v=3c5d321a";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1496,10 +1496,10 @@ function cmParas(d, S, isHit, hot) {
   return out || paras(text, isHit, false, true);
 }
 
-// ---------------------------------------------------------------- Articles: Kathāmṛta Bindu and Pune Stories (one passage per PDF page)
+// ---------------------------------------------------------------- Articles: Kathāmṛta Bindu and the Stories collection (one passage per PDF page)
 // direct navigation: "Katha pg 25", "Katha issue 10", "Story pg 25", "Story 5" (see navcmd.js). The command is resolved here against the collection's
 // own data (page counts, the PDF's issue index, the PDF's story numbers), never by assumption, then replaced by the page's own link.
-const ARTICLE_NAMES = { katha: "Kathamrta Bindu", pune: "Pune Stories" };
+const ARTICLE_NAMES = { katha: "Kathamrta Bindu", pune: "Stories collection" };
 async function navigateCommand(nav) {
   const name = ARTICLE_NAMES[nav.coll], c = M.collections.find(x => x.key === nav.coll);
   const fail = msg => { view().innerHTML = `<p class="status">${esc(name)}</p><p class="empty">${esc(msg)}</p>`; renderGroups(); };
@@ -1515,7 +1515,7 @@ async function navigateCommand(nav) {
     page = it.start;
   } else {
     const S = await get("pune-structure.json"), st = S.stories.find(x => x[0] === nav.n);
-    if (!st) return fail(`Pune Stories story ${nav.n} was not found. Stories 1–${S.stories.length} are available.`);
+    if (!st) return fail(`Stories collection story ${nav.n} was not found. Stories 1–${S.stories.length} are available.`);
     page = st[2];
   }
   history.replaceState(null, "", "#d=" + (c.start + page - 1));       // the command becomes the page's own link: back, forward and sharing work
@@ -1919,6 +1919,43 @@ function addCopyUI(art, structured) {
   return pageText;
 }
 
+// chapter of a verse reference: "BG 2.13" -> "BG 2", "SB 1.2.3" -> "SB 1.2", "CC Ādi 2.6" -> "CC Ādi 2"
+const chKey = t => { const m = /^(.+\d)\.(\d[^\s]*)(?:\s|$)/.exec(t || ""); return m ? m[1] : null; };
+const chOf = async i => { const m = await meta(i); return chKey(m[2] || m[1]); };
+// first passage of the next chapter (dir 1) or of the previous chapter (dir -1); null if there is none
+async function chapterEdge(id, dir, c) {
+  const here = await chOf(id); if (!here) return null;
+  // a collection with restored passages appended at the end is read in verse order (order-<key>.json), otherwise ids run in order
+  let O = null; if (c.x) { O = await get(`order-${c.key}.json`).catch(() => null); if (!O) return null; }
+  const at = O ? O.indexOf(id) : id, size = O ? O.length : c.end - c.start, lo = O ? 0 : c.start, hi = O ? O.length : c.end;
+  const idOf = i => (O ? O[i] : i);
+  if (at < 0) return null;
+  let i = at;
+  for (let n = 0; n < 800; n++) {
+    i += dir; if (i < lo || i >= hi) return null;
+    const k = await chOf(idOf(i));
+    if (k && k !== here) {
+      if (dir > 0) return idOf(i);
+      let j = i; while (j - 1 >= lo && (await chOf(idOf(j - 1))) === k) j--;
+      return idOf(j);
+    }
+  }
+  return null;
+}
+// compact navigation at the top of the reader: chapter back, previous, next, chapter forward (same targets as the bottom buttons)
+function topNav({ id, c, pid, nid, hasPrev, hasNext, qs, kind }) {
+  const box = $("#pn-top"); if (!box) return;
+  const verse = kind === "verse", btn = (on, href, txt, tip, cls = "") => on ? `<a class="btn small ${cls}" href="${href}" title="${tip}">${txt}</a>` : `<span class="btn small off ${cls}" aria-disabled="true" title="${tip}">${txt}</span>`;
+  const draw = (pc, nc) => {
+    box.innerHTML = (verse ? btn(pc != null, `#d=${pc}${qs}`, "« Ch", "Previous chapter", "ch") : "")
+      + btn(hasPrev, `#d=${pid}${qs}`, `‹ Prev`, `Previous ${kind}`)
+      + btn(hasNext, `#d=${nid}${qs}`, `Next ›`, `Next ${kind}`)
+      + (verse ? btn(nc != null, `#d=${nc}${qs}`, "Ch »", "Next chapter", "ch") : "");
+  };
+  draw(null, null);
+  if (verse) Promise.all([chapterEdge(id, -1, c), chapterEdge(id, 1, c)]).then(([p, n]) => { if ($("#pn-top") === box) draw(p, n); }).catch(() => {});
+}
+
 async function reader(id, q) {
   const my = ++searchToken;
   id = +id;
@@ -1945,6 +1982,7 @@ async function reader(id, q) {
   const srcLabel = host === "drive.google.com" ? "Open the PDF (Google Drive) ↗" : `Open original on ${esc(host)} ↗`;
   let h = `<article class="reader" style="--fs:${store.get("fs", 1)}">
     <div class="crumbs"><button class="back" id="back">← ${q ? "Back to results" : "Back"}</button><span class="badge">${esc(c.name)}</span>${PDFBOOKS.has(c.key) ? `<a class="btn small" href="#book=${c.key}${d.ps?.length ? "&cur=" + d.ps[d.ps.length - 1][0] : ""}">☰ Index</a>` : ""}</div>
+    <nav class="pn-top" id="pn-top" aria-label="Previous and next (top)"></nav>
     ${pageDoc ? `<h1>${esc(/^\d/.test(d.pg || "") ? "p. " + d.pg : d.pg || d.t)}</h1>${c.group === "Articles" && d.h ? `<div class="sub">${esc(d.h)}</div>` : ""}` : `<h1>${esc(d.r && d.r !== d.t ? d.r : d.t)}</h1>${d.r && d.r !== d.t ? `<div class="sub">${esc(d.t)}</div>` : ""}
     ${sub ? `<div class="sub">${esc(sub)}</div>` : ""}`}
     <div class="source">
@@ -1960,7 +1998,7 @@ async function reader(id, q) {
 
   if (canHi && lang === "hi" && !hd) h += `<p class="notice hi" lang="hi">इस श्लोक का हिन्दी पाठ उपलब्ध नहीं है — नीचे अंग्रेज़ी पाठ दिखाया गया है। <span class="en">(Hindi text is not available for this verse; the English text is shown.)</span></p>`;
   if (hd) h += hindiSections(hd, d, isHit);
-  if (d.dv && !hd) h += `<h2>Verse</h2><div class="dv">${esc(d.dv)}</div>`;
+  if (d.dv && !hd) h += `<h2>Verse</h2><div class="dv" lang="${/[\u0980-\u09ff]/.test(d.dv) ? "bn" : "sa"}">${esc(d.dv)}</div>`;
   if (d.tr && !hd) h += `<div class="tr">${hl(d.tr, isHit)}</div>`;
   if (d.sy && !hd) h += `<h2>Word for word</h2><div class="sy">${d.sy.split(";").map(p => { const [a, b] = p.split("—"); return b ? `<i>${hl(a.trim(), isHit)}</i> — ${hl(b.trim(), isHit)}` : hl(p, isHit); }).join("; ")}</div>`;
   if (d.tl && !hd) h += `<h2>Translation</h2><div class="tl">${hl(d.tl, isHit)}</div>${d.cr ? `<div class="credit">${esc(d.cr)}</div>` : ""}`;
@@ -2004,6 +2042,7 @@ async function reader(id, q) {
   const qs = (q ? "&q=" + encodeURIComponent(q) : "") + filt();
   h += `<nav class="pn" aria-label="Previous and next">${prev ? `<a class="btn pnb" href="#d=${pid}${qs}"><small>← Previous ${kind}</small>${lab(prev)}</a>` : "<span></span>"}${next ? `<a class="btn pnb nx" href="#d=${nid}${qs}"><small>Next ${kind} →</small>${lab(next)}</a>` : ""}</nav></article>`;
   view().innerHTML = h;
+  topNav({ id, c, pid, nid, hasPrev, hasNext, qs, kind });
   const pageText = addCopyUI(view().querySelector(".reader"), !!(d.dv || d.tr || d.tl));
   view().querySelectorAll(".langsw button").forEach(b => b.onclick = () => {
     const hp = new URLSearchParams(location.hash.slice(1)); hp.delete("lang"); history.replaceState(null, "", "#" + hp.toString());
@@ -2214,7 +2253,7 @@ function bind() {
 }
 
 // ---------------------------------------------------------------- Advanced Search panel (collapsed by default)
-const ABBR = { bg: "BG", sb: "SB", cc: "CC", cb: "CB", ck: "CK", cm: "CM", katha: "Katha", pune: "Pune", noi: "NOI", nod: "NOD", kb: "KB", vr: "VR" };
+const ABBR = { bg: "BG", sb: "SB", cc: "CC", cb: "CB", ck: "CK", cm: "CM", katha: "Katha", pune: "Stories", noi: "NOI", nod: "NOD", kb: "KB", vr: "VR" };
 const advMsg = m => { const e = $("#adv-msg"); if (e) e.textContent = m || ""; };
 function advInit() {
   const box = $("#adv"); if (!box) return;

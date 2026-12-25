@@ -1,6 +1,6 @@
 // Service worker: app works offline for the shell and for everything already opened once.
 // Data files carry ?v=<build> so a new build never mixes with old cached index files.
-const SHELL = "shell-2e4013aafe268416";
+const SHELL = "shell-08e179ccb9d4e21b";
 const DATA = "data";
 const SHELL_FILES = ["./", "manifest.webmanifest", "icons/logo.svg", "icons/icon-192.png", "icons/favicon-32.png"];
 
@@ -8,7 +8,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== DATA && !k.startsWith("vani-offline")).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL && k !== DATA && !k.startsWith("vani-offline") && k !== "fonts").map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -28,6 +28,16 @@ async function trim(c, max = 1500) {
 }
 
 self.addEventListener("fetch", e => {
+  // web fonts (Devanagari, Bengali, Latin): kept after the first visit so they also show offline
+  const fu = new URL(e.request.url);
+  if (e.request.method === "GET" && (fu.hostname === "fonts.googleapis.com" || fu.hostname === "fonts.gstatic.com")) {
+    e.respondWith(caches.open("fonts").then(async c => {
+      const hit = await c.match(e.request);
+      const net = fetch(e.request).then(r => { if (r.ok || r.type === "opaque") c.put(e.request, r.clone()); return r; }).catch(() => hit);
+      return hit || net;
+    }));
+    return;
+  }
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/pdf/")) return;
   if (url.pathname.endsWith("/data/manifest.json")) {          // always try fresh

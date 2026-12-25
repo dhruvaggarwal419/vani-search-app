@@ -415,6 +415,19 @@ a.xref:hover { text-decoration: underline; }
 .cp-page svg { width: 18px; height: 18px; }
 .reader .tr .cp { margin-left: 8px; }
 
+/* reader: small navigation row at the top */
+.pn-top { display: flex; gap: 6px; flex-wrap: nowrap; margin: 8px 0 4px; }
+.pn-top .btn.small { padding: 3px 10px; font-size: 13px; white-space: nowrap; flex: 0 1 auto; }
+.pn-top .btn.off { opacity: .35; pointer-events: none; }
+.pn-top .btn.ch { opacity: .85; }
+.pn-top .btn.ch.off { opacity: .35; }
+
+/* Devanagari / Bengali: proper fonts, conjunct (ligature) support, room for the vowel signs above and below the line */
+:lang(sa), :lang(hi), .dv, .hi { font-family: "Noto Serif Devanagari", "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", var(--serif); }
+:lang(bn) { font-family: "Noto Serif Bengali", "Noto Sans Bengali", var(--serif); }
+:lang(sa), :lang(hi), :lang(bn), .dv, .hi { font-feature-settings: "liga" 1, "clig" 1, "akhn" 1, "half" 1, "blwf" 1, "pstf" 1, "vatu" 1, "rphf" 1, "locl" 1, "mark" 1, "mkmk" 1; font-kerning: normal; text-rendering: optimizeLegibility; line-height: 1.85; word-break: normal; overflow-wrap: anywhere; font-synthesis: none; }
+.reader .dv { line-height: 1.9; }
+
 /* hosted version: one "Search in" panel (closed by default) */
 .searchin { margin: 8px 0 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .searchin > summary { cursor: pointer; padding: 8px 12px; font-size: 14px; list-style: none; user-select: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
